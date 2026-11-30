@@ -99,6 +99,13 @@ const rules: Array<{
     detail: '软件无法安全写入新的项目文件。',
     nextAction: '清理磁盘空间后再重试。',
   },
+  {
+    code: 'command_line_too_long',
+    pattern: /ENAMETOOLONG|E2BIG|command line is too long/i,
+    title: '一次要整理的文件太多',
+    detail: 'Windows 对一条命令的长度有上限，这次改动文件和路径太长，超过了这个上限。',
+    nextAction: '先把改动较少的一部分上传，剩下的改动再上传一次。',
+  },
 ]
 
 function messageOf(cause: unknown): string {

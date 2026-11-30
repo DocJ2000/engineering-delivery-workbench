@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  batchPathspecs,
   commitRepositoryChanges,
   previewRepositoryCommit,
 } from './repositoryCommit'
@@ -89,4 +90,41 @@ describe('repository commit service', () => {
       }),
     ).rejects.toThrow('暂存区已有其他文件')
   })
+
+  it('splits long pathspec lists into batches under the command line budget', () => {
+    const paths = Array.from(
+      { length: 500 },
+      (_, index) => `source/dragon-${'x'.repeat(40)}-${index}.prt`,
+    )
+
+    const batches = batchPathspecs(paths, 1000)
+
+    expect(batches.flat()).toEqual(paths)
+    expect(batches.length).toBeGreaterThan(1)
+    for (const batch of batches) {
+      const chars = batch.reduce((total, path) => total + path.length + 1, 0)
+      expect(chars).toBeLessThanOrEqual(1000)
+    }
+  })
+
+  it('commits a large change set whose paths exceed the Windows argument limit', async () => {
+    const repositoryPath = await createRepository()
+    const paths: string[] = []
+    for (let index = 0; index < 700; index += 1) {
+      const name = `dragon-lens-part-${index}-${'x'.repeat(48)}.prt`
+      await writeFile(join(repositoryPath, name), `v${index}`)
+      paths.push(name)
+    }
+
+    const result = await commitRepositoryChanges(repositoryPath, {
+      message: '批量更新零件',
+      paths,
+      confirmedDeletions: [],
+    })
+
+    expect(result.commit).toMatch(/^[0-9a-f]{7,}$/)
+    const status = git(repositoryPath, 'status', '--short')
+    expect(status).not.toContain('dragon-lens-part')
+    expect(status).toContain('part.prt')
+  }, 30_000)
 })
